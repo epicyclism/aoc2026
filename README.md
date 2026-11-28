@@ -1,4 +1,3 @@
-# aoc2025
-Advent Of Code 2025
+# aoc2026
+Advent Of Code 2026
 
-Brand new!
