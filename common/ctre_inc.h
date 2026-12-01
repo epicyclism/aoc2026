@@ -7,6 +7,13 @@ template<typename T> T sv_to_t ( std::string_view sv)
 	return t;
 }
 
+template<typename T> T s_to_t ( std::string const& s)
+{
+	T t { 0 };
+	std::from_chars(s.data(), s.data() + s.size(), t);
+	return t;
+}
+
 template<typename T> T svp_to_t ( std::string_view sv)
 {
 	T t { 0 };
