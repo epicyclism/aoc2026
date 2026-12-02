@@ -54,24 +54,21 @@ int pt1(auto const& in)
 int pt2(auto const& in)
 {
 	timer t("p2");
-	std::array<int, 6> v;
-	v.fill(0);
+	std::array v = {0, 0, 0, 0, 0, 0};
 	for(auto x: in)
 		++v[x];
 	int pos = 0;
 	int cnt = 0;
-	while(std::ranges::any_of(v, [](auto x) { return x > 0; }))
+again:
+	for(int d = 6; d > 0; --d)
 	{
-		for(int d = 6; d > 0; --d)
+		int p = (pos + d) % 6;
+		if(v[p] > 0)
 		{
-			int p = (pos + d) % 6;
-			if(v[p] > 0)
-			{
-				cnt += d;
-				--v[p];
-				pos = p;
-				break;
-			}
+			cnt += d;
+			--v[p];
+			pos = p;
+			goto again;
 		}
 	}
 	return cnt;
