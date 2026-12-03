@@ -1,6 +1,7 @@
 #include <iostream>
 #include <string>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include <fmt/format.h>
@@ -21,7 +22,7 @@ auto get_input()
 	return std::make_pair(std::move(v), stride);
 }
 
-struct quad_t
+struct quadp_t
 {
 	int a_;
 	int b_;
@@ -41,9 +42,9 @@ int y_from_p(int p, int stride)
 
 // r for rotation, represents the difference between the across and down for a given w
 //
-std::optional<quad_t> check_pos_rot(std::vector<char> const& v, int stride, int p, int w, int r)
+std::optional<quadp_t> check_pos_rot(std::vector<char> const& v, int stride, int p, int w, int r)
 {
-	quad_t q;
+	quadp_t q;
 	q.a_ = p;
 	auto x = x_from_p(p, stride);
 	auto y = y_from_p(p, stride);
