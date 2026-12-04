@@ -1,103 +1,66 @@
 #include <iostream>
 #include <string>
 #include <vector>
-#include <algorithm>
-#include <numeric>
-#include <ranges>
 
 #include <fmt/format.h>
-#include <fmt/ranges.h>
 
-#include "ctre_inc.h"
 #include "timer.h"
 
 auto get_input()
 {
-	std::vector<std::vector<uint8_t>> v;
+	std::vector<std::string> v;
 	std::string ln;
 	while (std::getline(std::cin, ln))
-	{
-		v.emplace_back((std::vector<uint8_t>(ln.size())));
-		std::transform(ln.begin(), ln.end(), v.back().begin(), [](char c) {
-			switch (c)
-			{
-			case 'r': return 0;
-			case 'o': return 1;
-			case 'y': return 2;
-			case 'g': return 3;
-			case 'b': return 4;
-			case 'v': return 5;
-			case '?': return 0xf;
-			default:
-				fmt::print(stderr, "Unknown colour: {}\n", c);
-				break;
-			}
-			return -1;
-			});
-	}
+		v.emplace_back(std::move(ln));
 	return v;
 }
 
-inline auto inc(auto& v, auto it)
+inline bool matches(char a, char b)
 {
-	++it;
-	if (it == v.end())
-		it = v.begin();
-	return it;
+	return  a == b || a == '?' || b == '?';
 }
 
-inline bool matches(uint8_t a, uint8_t b)
+auto concat(auto const& in)
 {
-	return a == 0xf || a == b;
+	std::string rv;
+	for (auto const& e : in)
+		rv.append(e);
+	return rv;
 }
 
-// tests whether val fits the pattern
-//
-bool test(auto const& expression, auto const& val)
+bool test(auto const& expression, int ch, int rv)
 {
-	auto eb = expression.begin();
-	auto vb = val.begin();
-	while (eb != expression.end())
+	size_t eb = ch;
+	size_t en = ch + rv;
+	char c = '?';
+	while (en < expression.size())
 	{
-		if (!matches(*eb, *vb))
+		if (c == '?' && expression[eb] != '?')
+			c = expression[eb];
+		if (!matches(c, expression[en]))
 			return false;
-		++eb;
-		vb = inc(val, vb);
+		eb += rv;
+		en += rv;
 	}
 	return true;
 }
 
-void extend(auto const& expression, auto& val, int& rv)
-{
-	if (val.size() >= rv)
-		return;
-	if (test(expression, val) && val.size() < rv)
-	{
-		fmt::print(stderr, "expression = {}, val = {}\n", expression, val);
-		rv = val.size();
-		return;
-	}
-	for (uint8_t c = 0; c < 6; ++c)
-	{
-		val.push_back(c);
-		extend(expression, val, rv);
-		val.pop_back();
-	}
-}
-
 int build(auto const& expression)
 {
-	std::vector<uint8_t> val;
-	val.reserve(expression.size());
-	int rv = expression.size();
-
-	for (uint8_t c = 0; c < 6; ++c)
+	int rv = 1;
+	while (rv < expression.size())
 	{
-		val.push_back(c);
-		extend(expression, val, rv);
-		val.pop_back();
+		for (auto ch = 0; ch < rv; ++ch)
+		{
+			// check that all chars at ch, ch + rv, ch + 2*rv... are equal or wildcard
+			if (!test(expression, ch, rv))
+				goto more;
+		}
+		break;
+more:
+		++rv;
 	}
-//	fmt::println("expression = {}, rv = {}", expression, rv);
+
 	return rv;
 }
 
@@ -110,19 +73,10 @@ int pt1(auto const& in)
 	return rv;
 }
 
-auto concat(auto const& in)
-{
-	std::vector<uint8_t> rv;
-	for (auto const& e : in)
-		rv.insert(rv.end(), e.begin(), e.end());
-	return rv;
-}
-
 int pt2(auto const& in)
 {
 	timer t("p2");
 	auto bb = concat(in);
-	fmt::println("bb.size() = {}", bb.size());
 	return build(bb);
 }
 
@@ -133,4 +87,4 @@ int main()
 	auto p2 = pt2(in);
 	fmt::println("pt1 = {}", p1);
 	fmt::println("pt2 = {}", p2);
-}
+ }
