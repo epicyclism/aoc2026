@@ -2,6 +2,7 @@
 #include <string>
 #include <vector>
 #include <unordered_set>
+#include <array>
 #include <algorithm>
 #include <numeric>
 #include <ranges>
@@ -88,28 +89,28 @@ auto get_input()
 	return v;
 }
 
-void dig_in(int depth, std::vector<instruction_t> const& in, int v, std::unordered_set<int>& seen)
+void dig_in(int depth, std::vector<instruction_t> const& in, int v, std::array<uint16_t, 10000>& visited)
 {
 	if (depth > 2)
 		return;
 	for (auto& op : in)
 	{
 		int new_v = apply_op(v, op);
-		seen.insert(new_v);
-		dig_in(depth + 1, in, new_v, seen);
+		visited[new_v] = new_v;
+		dig_in(depth + 1, in, new_v, visited);
 	}
 }
 
-void dig_in2(std::vector<instruction_t> const& in, int v, std::unordered_set<int>& seen)
+void dig_in2(std::vector<instruction_t> const& in, int v, std::array<uint16_t, 10000>& seen)
 {
 	for (auto& op : in)
 	{
 		int new_v = apply_op(v, op);
 		if (new_v > 9999)
 			new_v = v;
-		if (!seen.contains(new_v))
+		if (new_v && !seen[new_v])
 		{
-			seen.insert(new_v);
+			seen[new_v] = new_v;
 			dig_in2(in, new_v, seen);
 		}
 	}
@@ -118,7 +119,8 @@ void dig_in2(std::vector<instruction_t> const& in, int v, std::unordered_set<int
 int pt1(auto const& in)
 {
 	timer t("p1");
-	std::unordered_set<int> seen;
+	std::array<uint16_t, 10000> seen;
+	seen.fill(0);
 	dig_in(0, in, 0, seen);
 	return std::ranges::fold_left(seen, 0, std::plus<int>{});
 }
@@ -126,7 +128,8 @@ int pt1(auto const& in)
 int pt2(auto const& in)
 {
 	timer t("p2");
-	std::unordered_set<int> seen;
+	std::array<uint16_t, 10000> seen;
+	seen.fill(0);
 	dig_in2(in, 0, seen);
 	return std::ranges::fold_left(seen, 0, std::plus<int>{});
 }
