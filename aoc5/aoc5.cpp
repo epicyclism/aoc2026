@@ -1,6 +1,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <unordered_set>
 #include <algorithm>
 #include <numeric>
 #include <ranges>
@@ -55,29 +56,6 @@ int apply_op(int v, instruction_t op)
 	}
 }
 
-void print_op(instruction_t op)
-{
-	switch(op.op)
-	{
-	case APP: fmt::print("APP {}\n", op.a_); break;
-	case MUL: fmt::print("MUL {}\n", op.a_); break;
-	case DIV: fmt::print("DIV {}\n", op.a_); break;
-	case REP: fmt::print("REP {}->{}\n", op.a_, op.b_); break;
-	case OCT: fmt::print("OCT\n"); break;
-	case BSP: fmt::print("BSP\n"); break;
-	default:
-		throw std::runtime_error("Unknown opcode");
-	}
-}
-
-void dmp(std::vector<instruction_t> const& v)
-{
-	for(auto x: v)
-		print_op(x);
-}
-
-// [9] [*9] [/2] [1->9] [oct] [bksp]
-
 instruction_t parse_instruction(std::string_view sv)
 {
 	if(sv[0] == '[')
@@ -110,22 +88,52 @@ auto get_input()
 	return v;
 }
 
+void dig_in(int depth, std::vector<instruction_t> const& in, int v, std::unordered_set<int>& seen)
+{
+	if (depth > 2)
+		return;
+	for (auto& op : in)
+	{
+		int new_v = apply_op(v, op);
+		seen.insert(new_v);
+		dig_in(depth + 1, in, new_v, seen);
+	}
+}
+
+void dig_in2(std::vector<instruction_t> const& in, int v, std::unordered_set<int>& seen)
+{
+	for (auto& op : in)
+	{
+		int new_v = apply_op(v, op);
+		if (new_v > 9999)
+			new_v = v;
+		if (!seen.contains(new_v))
+		{
+			seen.insert(new_v);
+			dig_in2(in, new_v, seen);
+		}
+	}
+}
+
 int pt1(auto const& in)
 {
 	timer t("p1");
-	return 0;
+	std::unordered_set<int> seen;
+	dig_in(0, in, 0, seen);
+	return std::ranges::fold_left(seen, 0, std::plus<int>{});
 }
 
 int pt2(auto const& in)
 {
 	timer t("p2");
-	return 0;
+	std::unordered_set<int> seen;
+	dig_in2(in, 0, seen);
+	return std::ranges::fold_left(seen, 0, std::plus<int>{});
 }
 
 int main()
 {
 	auto in = get_input();
-	dmp(in);
 	auto p1 = pt1(in);
 	auto p2 = pt2(in);
 	fmt::println("pt1 = {}", p1);
