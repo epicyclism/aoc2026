@@ -26,31 +26,6 @@ struct action_t
 	int y_;
 };
 
-void print(action_t const& a)
-{
-	switch(a.act_)
-	{
-		case AT:
-			fmt::println("{} is AT {} {}", a.id_, a.x_, a.y_);
-			break;
-		case FROM:
-			fmt::println("{} is {} {} FROM {}", a.id_, a.x_, a.y_, a.id2_);
-			break;
-		case BETWEEN:
-			fmt::println("{} is BETWEEN {} {}", a.id_, a.id2_, a.id3_);
-			break;
-		default:
-			fmt::println("action_t TILT");
-			break;
-	}
-}
-
-void dump(auto const& v)
-{
-	for(auto& a: v)
-		print(a);
-}
-
 auto get_input()
 {
 	std::vector<action_t> v;
@@ -140,33 +115,6 @@ void condense(std::vector<action_t> const& v, std::map<std::string, std::pair<in
 	}
 }
 
-void depend_wkr(std::map<std::string, std::vector<std::string>>& mmp, std::string const& val)
-{
-	fmt::println("{} -> {}", val, mmp[val]);
-	for (auto& v : mmp[val])
-		depend_wkr(mmp, v);
-}
-
-void depends(std::vector<action_t> const& v, std::map<std::string, std::pair<int, int>>& mp, std::string const& val)
-{
-	std::map<std::string, std::vector<std::string>> mmp;
-	for (auto& a : v)
-	{
-		if (!a.id2_.empty())
-		{
-			mmp[a.id_].push_back(a.id2_);
-			mmp[a.id2_].push_back(a.id_);
-		}
-		if (!a.id3_.empty())
-		{
-			mmp[a.id_].push_back(a.id3_);
-			mmp[a.id3_].push_back(a.id_);
-			mmp[a.id3_].push_back(a.id2_);
-		}
-	}
-	depend_wkr(mmp, val);
-}
-
 auto pt12(auto const& in)
 {
 	timer t("p12");
@@ -174,7 +122,6 @@ auto pt12(auto const& in)
 	std::map<std::string, std::pair<int, int>> mp;
 	condense(in, mp);
 	r.first = mp["SHOVEL"];
-	depends(in, mp, "X");
 	r.second = mp["X"];
 	return r;
 }
@@ -182,7 +129,6 @@ auto pt12(auto const& in)
 int main()
 {
 	auto in = get_input();
-//	dump(in);
 	auto p12 = pt12(in);
 	fmt::println("pt1 = {}", p12.first);
 	fmt::println("pt2 = {}", p12.second);
