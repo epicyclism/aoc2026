@@ -1,7 +1,9 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <array>
 #include <map>
+#include <set>
 #include <algorithm>
 #include <numeric>
 #include <ranges>
@@ -84,104 +86,104 @@ auto get_input()
 
 void condense(std::vector<action_t> const& v, std::map<std::string, std::pair<int, int>>& mp)
 {
-
 	while(1)
 	{
 		auto sz = mp.size();
 		for(auto& a: v)
 		{
-			if(!mp.contains(a.id_))
+			switch(a.act_)
 			{
-				switch(a.act_)
-				{
-					case AT:
-						mp[a.id_] = {a.x_, a.y_};
-					break;
-					case FROM:
-						if(mp.contains(a.id2_))
-						{
-							auto& f = mp[a.id2_];
-							mp[a.id_] = {f.first + a.x_, f.second + a.y_};
-						}
-					break;
-					case BETWEEN:
-						if(mp.contains(a.id2_) && mp.contains(a.id3_))
-						{
-							auto& f = mp[a.id2_];
-							auto& t = mp[a.id3_];
-							mp[a.id_] = {f.first + (t.first - f.first) / 2, f.second + (t.second - f.second) / 2};
-						}
-					break;
-					default:
-					break;
-				}
+				case AT:
+					mp[a.id_] = {a.x_, a.y_};
+				break;
+				case FROM:
+					if(mp.contains(a.id2_))
+					{
+						auto& f = mp[a.id2_];
+						mp[a.id_] = {f.first + a.x_, f.second + a.y_};
+					}
+					else
+					if (mp.contains(a.id_))
+					{
+						auto& f = mp[a.id_];
+						mp[a.id2_] = { f.first - a.x_, f.second - a.y_ };
+					}
+				break;
+				case BETWEEN:
+					if(mp.contains(a.id2_) && mp.contains(a.id3_)) // id between 2 and 3
+					{
+						auto& f = mp[a.id2_];
+						auto& t = mp[a.id3_];
+						mp[a.id_] = {f.first + (t.first - f.first) / 2, f.second + (t.second - f.second) / 2};
+					}
+					else
+					if (mp.contains(a.id_) && mp.contains(a.id2_))
+					{
+						auto& f = mp[a.id_];
+						auto& t = mp[a.id2_];
+						mp[a.id3_] = { f.first + (f.first - t.first), f.second + (f.second - t.second)};
+					}
+					else
+					if (mp.contains(a.id_) && mp.contains(a.id3_))
+					{
+						auto& f = mp[a.id_];
+						auto& t = mp[a.id3_];
+						mp[a.id2_] = { f.first - (f.first - t.first), f.second - (f.second - t.second) };
+					}
+				break;
+				default:
+				break;
 			}
 		}
-		if(sz == mp.size())
+		if (sz == mp.size())
 			break;
 	}
 }
 
-void condenseX(std::vector<action_t> const& v, std::map<std::string, std::pair<int, int>>& mp)
+void depend_wkr(std::map<std::string, std::vector<std::string>>& mmp, std::string const& val)
 {
-	while(!mp.contains("X"))
+	fmt::println("{} -> {}", val, mmp[val]);
+	for (auto& v : mmp[val])
+		depend_wkr(mmp, v);
+}
+
+void depends(std::vector<action_t> const& v, std::map<std::string, std::pair<int, int>>& mp, std::string const& val)
+{
+	std::map<std::string, std::vector<std::string>> mmp;
+	for (auto& a : v)
 	{
-		for(auto& a: v)
+		if (!a.id2_.empty())
 		{
-			if(!mp.contains(a.id_))
-			{
-				switch(a.act_)
-				{
-					case AT:
-						mp[a.id_] = {a.x_, a.y_};
-					break;
-					case FROM:
-						if(mp.contains(a.id2_))
-						{
-							auto& f = mp[a.id2_];
-							mp[a.id_] = {f.first + a.x_, f.second + a.y_};
-						}
-					break;
-					case BETWEEN:
-						if(mp.contains(a.id2_) && mp.contains(a.id3_))
-						{
-							auto& f = mp[a.id2_];
-							auto& t = mp[a.id3_];
-							mp[a.id_] = {f.first + (t.first - f.first) / 2, f.second + (t.second - f.second) / 2};
-						}
-					break;
-					default:
-					break;
-				}
-			}
+			mmp[a.id_].push_back(a.id2_);
+			mmp[a.id2_].push_back(a.id_);
+		}
+		if (!a.id3_.empty())
+		{
+			mmp[a.id_].push_back(a.id3_);
+			mmp[a.id3_].push_back(a.id_);
+			mmp[a.id3_].push_back(a.id2_);
 		}
 	}
+	depend_wkr(mmp, val);
 }
 
-auto pt1(auto const& in)
+auto pt12(auto const& in)
 {
-	timer t("p1");
+	timer t("p12");
+	std::pair<std::pair<int, int>, std::pair<int, int>> r;
 	std::map<std::string, std::pair<int, int>> mp;
 	condense(in, mp);
-
-	return mp["SHOVEL"];
-}
-
-auto pt2(auto const& in)
-{
-	timer t("p2");
-	std::map<std::string, std::pair<int, int>> mp;
-	condense(in, mp);
-
-	return mp["X"];
+	r.first = mp["SHOVEL"];
+	depends(in, mp, "X");
+	r.second = mp["X"];
+	return r;
 }
 
 int main()
 {
 	auto in = get_input();
 //	dump(in);
-	auto p1 = pt1(in);
-	auto p2 = pt2(in);
-	fmt::println("pt1 = {}", p1);
-	fmt::println("pt2 = {}", p2);
+	auto p12 = pt12(in);
+	fmt::println("pt1 = {}", p12.first);
+	fmt::println("pt2 = {}", p12.second);
 }
