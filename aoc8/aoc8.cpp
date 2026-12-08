@@ -1,9 +1,6 @@
 #include <iostream>
 #include <string>
 #include <vector>
-#include <algorithm>
-#include <numeric>
-#include <ranges>
 
 #include <fmt/format.h>
 #include <fmt/ranges.h>
@@ -58,15 +55,15 @@ auto pt1(auto const& in)
 	return w.substr(in.start_ - 1, in.len_);
 }
 
-//constexpr int64_t b = 100000000000000LL;
-constexpr int64_t b = 0LL;
+constexpr int64_t b = 100000000000000LL;
 
+// make this more intelligent...
 int64_t step_for_n(int64_t n, std::vector<int64_t> const& cache)
 {
 	int64_t step = 0;
 	for (; step < cache.size(); ++step)
-		if (cache[step] > n)
-			return step - 1;
+		if (cache[step] >= n)
+			return step;
 	return 0;
 }
 
@@ -75,10 +72,9 @@ auto pt2(auto const& in)
 	timer t("p2");
 	std::string w;
 	auto ps = b + in.start_ - in.seed_.size();
-	// find N such that N(N-1)/2 >= ps
+	// find N such that N(N-1)/2 > ps
 	int64_t N = 1;
 	std::vector<int64_t> NN;
-	NN.push_back(0);
 	while (1)
 	{
 		auto tn = (N * (N - 1)) / 2;
@@ -87,18 +83,16 @@ auto pt2(auto const& in)
 			break;
 		++N;
 	}
-
 	for (auto c = 0; c < in.len_; ++c)
 	{
 		auto p = b + in.start_ + c;
 		while (p > in.seed_.size())
 		{
 			auto N = step_for_n(p, NN);
-			auto o = p - NN[N];
-			p = 2 * N - o;
-			fmt::println("{} {} {}", N, o, p);
+			auto o = p - NN[N-1];
+			p = 2 * N - 1 - o + 1;
 		}
-		fmt::println("{}", in.seed_[p - 1]);
+		w.push_back(in.seed_[p - 1]);
 	}
 
 	return w;
