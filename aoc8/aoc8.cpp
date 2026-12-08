@@ -1,10 +1,12 @@
 #include <iostream>
 #include <string>
+#include <vector>
 #include <algorithm>
 #include <numeric>
 #include <ranges>
 
 #include <fmt/format.h>
+#include <fmt/ranges.h>
 
 #include "ctre_inc.h"
 #include "timer.h"
@@ -34,11 +36,13 @@ auto get_input()
 	return mnu;
 }
 
-void step(std::string& w, int n)
+std::string step(std::string const& w, int n)
 {
-	std::string_view v(w.begin() + n - 1, w.begin() + 2 * n - 1);
+	std::string r(w);
+	std::string_view v(w.data() + n - 1, n);
 	for(auto i = v.rbegin(); i != v.rend(); ++i)
-		w.push_back(*i);
+		r.push_back(*i);
+	return r;
 }
 
 auto pt1(auto const& in)
@@ -48,16 +52,55 @@ auto pt1(auto const& in)
 	int n = 1;
 	while(w.size() < in.start_ + in.len_)
 	{
-		step(w, n);
+		w = step(w, n);
 		++n;
 	}
 	return w.substr(in.start_ - 1, in.len_);
 }
 
+//constexpr int64_t b = 100000000000000LL;
+constexpr int64_t b = 0LL;
+
+int64_t step_for_n(int64_t n, std::vector<int64_t> const& cache)
+{
+	int64_t step = 0;
+	for (; step < cache.size(); ++step)
+		if (cache[step] > n)
+			return step - 1;
+	return 0;
+}
+
 auto pt2(auto const& in)
 {
 	timer t("p2");
-	std::string w(in.seed_);
+	std::string w;
+	auto ps = b + in.start_ - in.seed_.size();
+	// find N such that N(N-1)/2 >= ps
+	int64_t N = 1;
+	std::vector<int64_t> NN;
+	NN.push_back(0);
+	while (1)
+	{
+		auto tn = (N * (N - 1)) / 2;
+		NN.push_back(tn + in.seed_.size());
+		if ( tn > ps)
+			break;
+		++N;
+	}
+
+	for (auto c = 0; c < in.len_; ++c)
+	{
+		auto p = b + in.start_ + c;
+		while (p > in.seed_.size())
+		{
+			auto N = step_for_n(p, NN);
+			auto o = p - NN[N];
+			p = 2 * N - o;
+			fmt::println("{} {} {}", N, o, p);
+		}
+		fmt::println("{}", in.seed_[p - 1]);
+	}
+
 	return w;
 }
 
