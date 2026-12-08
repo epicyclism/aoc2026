@@ -12,8 +12,8 @@
 struct menu_t
 {
 	std::string seed_;
-	int start_;
-	int len_;
+	int64_t start_;
+	int64_t len_;
 };
 
 auto get_input()
@@ -25,9 +25,9 @@ auto get_input()
 		if(auto[m, s] = ctre::match<R"(Seed: (.+))">(ln); m)
 			mnu.seed_ = std::move(s.to_string());
 		else if(auto[m, st] = ctre::match<R"(Password start: (\d+))">(ln); m)
-			mnu.start_ = st.to_number<int>();
+			mnu.start_ = st.to_number<int64_t>();
 		else if(auto[m, l] = ctre::match<R"(Password length: (\d+))">(ln); m)
-			mnu.len_ = l.to_number<int>();
+			mnu.len_ = l.to_number<int64_t>();
 		else
 			fmt::println("bad input {}", ln);
 	}
@@ -57,7 +57,8 @@ auto pt1(auto const& in)
 auto pt2(auto const& in)
 {
 	timer t("p2");
-	return 0;
+	std::string w(in.seed_);
+	return w;
 }
 
 int main()
