@@ -430,54 +430,6 @@ public:
     }
 };
 
-// plain grid wrap for mazes etc.
-// provide a fn to determine whether a path exists from adjacent otherwise valid nodes.
-// fn of form bool V(T from, T to)
-// where from and to are grid cell contents
-// always returns 4 vertices, -1 for no connection;
-//
-template<typename T, typename V> class grid_4
-{
-private:
-    const std::vector<T>& data_;
-    const size_t stride_;
-    const V vp_;
-public:
-    grid_4(std::vector<T> const& d, size_t s, V vp) : data_{ d }, stride_{s}, vp_{vp}
-    {}
-
-    std::array<vertex_id_t, 4> operator[](vertex_id_t v) const
-    {
-        std::array<vertex_id_t, 4> rv;
-        rv.fill(invalid_vertex_id);
-        // left
-        if (v % stride_ != 0 && vp_(data_[v], data_[v - 1]))
-            rv[0] = v - 1;
-        // up
-        if (v > stride_ && vp_(data_[v], data_[v - stride_]))
-            rv[1] = v - stride_;
-        // right
-        if (v % stride_ != stride_ - 1 && vp_(data_[v], data_[v + 1]))
-            rv[2] = v + 1;
-        // down
-        if (v < data_.size() - stride_ && vp_(data_[v], data_[v + stride_]))
-            rv[3] = v + stride_;
-        return rv;
-    }
-    size_t size() const
-    {
-        return data_.size();
-    }
-    size_t stride() const
-    {
-        return stride_;
-    }
-    std::vector<T> const& data() const
-    {
-        return data_;
-    }
-};
-
 // grid with no preconceived data...
 //
 template<typename V> class grid_virtual
@@ -563,5 +515,100 @@ public:
     size_t size() const
     {
         return length_;
+    }
+};
+
+
+// grid wrap 
+// returns the contents of the four surrounding cells,
+// template parameter allows setting 'invalid' value
+// at edges to emulate a border
+//
+template<typename T> class grid_4_contents
+{
+private:
+    const std::vector<T>& data_;
+    T invalid_val_;
+    const size_t stride_;
+
+public:
+    grid_4_contents(std::vector<T> const& d, size_t s, T invalid_val = '#') : data_{ d }, stride_{s}, invalid_val_(invalid_val)
+    {}
+
+    std::array<T, 4> operator[](vertex_id_t v) const
+    {
+        std::array<T, 4> rv;
+        rv.fill(invalid_val_);
+        // left
+        if (v % stride_ != 0)
+            rv[0] = data_[v - 1];
+        // up
+        if (v >= stride_)
+            rv[1] = data_[v - stride_];
+        // right
+        if (v % stride_ != stride_ - 1)
+            rv[2] = data_[v + 1];
+        // down
+        if (v < data_.size() - stride_)
+            rv[3] = data_[v + stride_];
+        return rv;
+    }
+    size_t size() const
+    {
+        return data_.size();
+    }
+    size_t stride() const
+    {
+        return stride_;
+    }
+    std::vector<T> const& data() const
+    {
+        return data_;
+    }
+};
+
+// grid wrap 
+// returns the vertices of the (up to) four surrounding cells,
+//
+template<typename T> class grid_4_direct
+{
+private:
+    const std::vector<T>& data_;
+    T invalid_val_;
+    const size_t stride_;
+
+public:
+    grid_4_direct(std::vector<T> const& d, size_t s, T invalid_val = -1) : data_{ d }, stride_{s}, invalid_val_(invalid_val)
+    {}
+
+    std::array<T, 4> operator[](vertex_id_t v) const
+    {
+        std::array<T, 4> rv;
+        rv.fill(invalid_val_);
+        // left
+        if (v % stride_ != 0)
+            rv[0] = v - 1;
+        // up
+        if (v >= stride_)
+            rv[1] = v - stride_;
+        // right
+        if (v % stride_ != stride_ - 1)
+            rv[2] = v + 1;
+        // down
+        if (v < data_.size() - stride_)
+            rv[3] = v + stride_;
+        return rv;
+    }
+    size_t size() const
+    {
+        return data_.size();
+    }
+    size_t stride() const
+    {
+        return stride_;
+    }
+    std::vector<T> const& data() const
+    {
+        return data_;
     }
 };
