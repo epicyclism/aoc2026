@@ -83,16 +83,16 @@ void step(auto robots, auto const& shelters, auto& cache, auto& g, int16_t move,
 	}
 	if (cnt == 0)
 		return;
-	if (cache.contains(robots) && cache[robots] <= steps)
+	if (cache.contains(robots))
 		return;
+	cache[robots] = steps;
 	if (robots == shelters)
 	{
-		fmt::println("{} {}", steps, robots);
+//		fmt::println("{} {}", steps, robots);
 		if(steps < result)
 			result = steps;
 		return;
 	}
-	cache[robots] = steps;
 //	fmt::println("{} {}", steps, robots);
 	// try each next step
 	step(robots, shelters, cache, g, -1, steps + 1, result);
@@ -133,7 +133,11 @@ int64_t pt2(auto const& in)
 	timer t("p2");
 	int64_t r = 1;
 	for(auto& g: in)
-		r *= proc_graph2(g.first, g.second);
+	{
+		auto x = proc_graph2(g.first, g.second);
+		r *= x;
+		fmt::println("{} {}", x, r);
+	}
 	return r;
 }
 
