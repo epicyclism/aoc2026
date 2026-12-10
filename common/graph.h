@@ -370,7 +370,7 @@ public:
             rv.emplace_back(v + stride_);
      return rv;
     }
-    bool can_do(vertex_id_t v)
+    bool can_do(vertex_id_t v) const
     {
         return vp_(v);
     }

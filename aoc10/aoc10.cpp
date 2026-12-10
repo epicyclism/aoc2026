@@ -2,6 +2,8 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <queue>
+
 #include <algorithm>
 #include <numeric>
 #include <ranges>
@@ -69,28 +71,46 @@ int64_t proc_graph1(auto const& v, size_t stride)
 	return rt;
 }
 
-void step(auto robots, auto const& shelters, auto& cache, auto& g, int16_t move, int steps, int& result)
+struct step_t
 {
-	if (steps > result)
-		return;
-	// move the robots
-	for (auto& r : robots)
-		if (g.can_do(r + move))
-			r += move;
-	if (cache.contains(robots) && cache[robots] <= steps)
-		return;
-	cache[robots] = steps;
-	if (robots == shelters)
-	{
-		if(steps < result)
-			result = steps;
-		return;
-	}
+	std::vector<int16_t> robots_;
+	int steps_;
+	int mx_dist_;
+	step_t(auto const& r, int s, int m) : robots_(r), steps_(s), mx_dist_(m)
+	{}
+};
 
-	step(robots, shelters, cache, g, -1, steps + 1, result);
-	step(robots, shelters, cache, g, -g.stride(), steps + 1, result);
-	step(robots, shelters, cache, g, 1, steps + 1, result);
-	step(robots, shelters, cache, g, g.stride(), steps + 1, result);
+bool operator<(step_t const& l, step_t const& r)
+{
+	return r.mx_dist_ < l.mx_dist_;
+}
+
+int max_dist(auto const& robots, auto const& dists)
+{
+	int mx_dist = dists[0][robots[0]];
+	for(int n = 1; n < robots.size(); ++n)
+	{
+		auto d = dists[n][robots[n]];
+		if(d == -1)
+			fmt::println("tilt");
+		if(d > mx_dist)
+			mx_dist = d;
+	}
+	return mx_dist;
+}
+
+step_t create_step(auto const& prev_step, int16_t move, auto const& g, auto const& dists)
+{
+	step_t st(prev_step);
+	for(auto& r: st.robots_)
+	{
+		if(g.can_do(r + move))
+			r = r + move;
+	}
+	++st.steps_;
+	st.mx_dist_ = max_dist(st.robots_, dists) + st.steps_;
+
+	return st;
 }
 
 int64_t proc_graph2(auto const& v, size_t stride)
@@ -102,13 +122,49 @@ int64_t proc_graph2(auto const& v, size_t stride)
 	for (auto S : shelters)
 		s_d.emplace_back(bfs(g, S));
 	std::map<std::vector<int16_t>, int> cache;
+	std::priority_queue<step_t> pq;
 	int rt = 65536;
 	cache.emplace(robots, 0);
-	// try each next step
-	step(robots, shelters, cache, g, -1, 1, rt);
-	step(robots, shelters, cache, g, -g.stride(), 1, rt);
-	step(robots, shelters, cache, g, 1, 1, rt);
-	step(robots, shelters, cache, g, g.stride(), 1, rt);
+	pq.emplace(robots, 0, max_dist(robots, s_d));
+	while(!pq.empty())
+	{
+		auto st = pq.top();
+		pq.pop();
+		if(st.robots_ == shelters)
+		{
+			if(st.steps_ < rt)
+				rt = st.steps_;
+		}
+		else
+		if(st.mx_dist_ < rt)
+		{
+			auto stn = create_step(st, -1, g, s_d);
+			if(!cache.contains(stn.robots_) || cache[stn.robots_] > stn.mx_dist_)
+			{
+				pq.push(stn);
+				cache.emplace(stn.robots_, stn.mx_dist_);
+			}
+			stn = create_step(st, -g.stride(), g, s_d);
+			if(!cache.contains(stn.robots_)|| cache[stn.robots_] > stn.mx_dist_)
+			{
+				pq.push(stn);
+				cache.emplace(stn.robots_, stn.mx_dist_);
+			}
+			stn = create_step(st, 1, g, s_d);
+			if(!cache.contains(stn.robots_)|| cache[stn.robots_] > stn.mx_dist_)
+			{
+				pq.push(stn);
+				cache.emplace(stn.robots_, stn.mx_dist_);
+			}
+			stn = create_step(st, g.stride(), g, s_d);
+			if(!cache.contains(stn.robots_)|| cache[stn.robots_] > stn.mx_dist_)
+			{
+				pq.push(stn);
+				cache.emplace(stn.robots_, stn.mx_dist_);
+			}
+		}
+	}
+
 	return rt;
 }
 
