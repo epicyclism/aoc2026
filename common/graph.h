@@ -370,6 +370,10 @@ public:
             rv.emplace_back(v + stride_);
      return rv;
     }
+    bool can_do(vertex_id_t v)
+    {
+        return vp_(v);
+    }
     size_t size() const
     {
         return data_.size();
