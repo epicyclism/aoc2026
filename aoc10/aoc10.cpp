@@ -72,41 +72,30 @@ int64_t proc_graph1(auto const& v, size_t stride)
 void step(auto robots, auto const& shelters, auto& cache, auto& g, int16_t move, int steps, int& result)
 {
 	// move the robots
-	int cnt = 0;
 	for (auto& r : robots)
-	{
 		if (g.can_do(r + move))
-		{
 			r += move;
-			++cnt;
-		}
-	}
-	if (cnt == 0)
-		return;
-	if (cache.contains(robots))
+	if (cache.contains(robots) && cache[robots] <= steps)
 		return;
 	cache[robots] = steps;
 	if (robots == shelters)
 	{
-//		fmt::println("{} {}", steps, robots);
 		if(steps < result)
 			result = steps;
 		return;
 	}
-//	fmt::println("{} {}", steps, robots);
-	// try each next step
+
 	step(robots, shelters, cache, g, -1, steps + 1, result);
 	step(robots, shelters, cache, g, -g.stride(), steps + 1, result);
 	step(robots, shelters, cache, g, 1, steps + 1, result);
 	step(robots, shelters, cache, g, g.stride(), steps + 1, result);
-//	fmt::println("{}", result);
+	fmt::println("{}", steps);
 }
 
-int64_t proc_graph2(auto const& v, size_t stride)
+int64_t proc_graph2a(auto const& v, size_t stride)
 {
 	auto robots = find(v, '@');
 	auto shelters = find(v, 'S');
-//	fmt::println("robots: {}, shelters {}", robots, shelters);
 	grid_direct_border g(v, stride, [&](auto p){ return v[p] == '.' || v[p] == 'S';});
 	std::map<std::vector<int16_t>, int> cache;
 	int rt = 65536;
@@ -116,6 +105,40 @@ int64_t proc_graph2(auto const& v, size_t stride)
 	step(robots, shelters, cache, g, -g.stride(), 1, rt);
 	step(robots, shelters, cache, g, 1, 1, rt);
 	step(robots, shelters, cache, g, g.stride(), 1, rt);
+	return rt;
+}
+
+void step2(auto robots, auto const& shelters, auto& cache, auto& g, int16_t move, int steps, int& result)
+{
+	// move the robots
+	for (auto& r : robots)
+		if (g.can_do(r + move))
+			r += move;
+	if (cache.contains(robots) && cache[robots] <= steps)
+		return;
+	cache[robots] = steps;
+	if (robots == shelters)
+	{
+		if (steps < result)
+			result = steps;
+		return;
+	}
+	step2(robots, shelters, cache, g, -1, steps + 1, result);
+	step2(robots, shelters, cache, g, -g.stride(), steps + 1, result);
+	step2(robots, shelters, cache, g, 1, steps + 1, result);
+	step2(robots, shelters, cache, g, g.stride(), steps + 1, result);
+}
+
+int64_t proc_graph2(auto const& v, size_t stride)
+{
+	auto robots = find(v, '@');
+	auto shelters = find(v, 'S');
+	grid_direct_border g(v, stride, [&](auto p) { return v[p] == '.' || v[p] == 'S'; });
+	std::map<std::vector<int16_t>, int> cache;
+	int rt = 65536;
+	// try each next step
+	step2(robots, shelters, cache, g, 0, 0, rt);
+
 	return rt;
 }
 
@@ -133,11 +156,7 @@ int64_t pt2(auto const& in)
 	timer t("p2");
 	int64_t r = 1;
 	for(auto& g: in)
-	{
-		auto x = proc_graph2(g.first, g.second);
-		r *= x;
-		fmt::println("{} {}", x, r);
-	}
+		r *= proc_graph2(g.first, g.second);
 	return r;
 }
 
