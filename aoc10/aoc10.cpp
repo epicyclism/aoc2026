@@ -71,6 +71,8 @@ int64_t proc_graph1(auto const& v, size_t stride)
 
 void step(auto robots, auto const& shelters, auto& cache, auto& g, int16_t move, int steps, int& result)
 {
+	if (steps > result)
+		return;
 	// move the robots
 	for (auto& r : robots)
 		if (g.can_do(r + move))
@@ -95,7 +97,10 @@ int64_t proc_graph2(auto const& v, size_t stride)
 {
 	auto robots = find(v, '@');
 	auto shelters = find(v, 'S');
+	std::vector<std::vector<int>> s_d;
 	grid_direct_border g(v, stride, [&](auto p){ return v[p] == '.' || v[p] == 'S' || v[p] == '@'; });
+	for (auto S : shelters)
+		s_d.emplace_back(bfs(g, S));
 	std::map<std::vector<int16_t>, int> cache;
 	int rt = 65536;
 	cache.emplace(robots, 0);
