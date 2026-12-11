@@ -12,16 +12,14 @@
 
 enum act_t { ADD, SUB, ADD_LT, ADD_GT, SUB_LT, SUB_GT};
 
-using int_t = int;
-
 struct inst_t
 {
 	act_t	act_;
-	int_t	v1_;
-	int_t	v2_;
+	int64_t	v1_;
+	int64_t	v2_;
 };
 
-int64_t apply(inst_t const& i, int_t acc)
+int64_t apply(inst_t const& i, int64_t acc)
 {
 	switch(i.act_)
 	{
@@ -78,17 +76,17 @@ auto get_input()
 	while(std::getline(std::cin, ln))
 	{
 		if(auto[m, i1] = ctre::match<R"(acc = acc \+ (-?\d+))">(ln); m)
-			v.emplace_back(ADD, i1.to_number<int_t>(), 0);
+			v.emplace_back(ADD, i1.to_number<int64_t>(), 0);
 		else if(auto[m, i1] = ctre::match<R"(acc = (\-?\d+) - acc)">(ln); m)
-			v.emplace_back(SUB, i1.to_number<int_t>(), 0);
+			v.emplace_back(SUB, i1.to_number<int64_t>(), 0);
 		else if(auto[m, i1, i2] = ctre::match<R"(acc = acc \+ (-?\d+) if acc < (-?\d+))">(ln); m)
-			v.emplace_back(ADD_LT, i1.to_number<int_t>(), i2.to_number<int_t>());
+			v.emplace_back(ADD_LT, i1.to_number<int64_t>(), i2.to_number<int64_t>());
 		else if(auto[m, i1, i2] = ctre::match<R"(acc = acc \+ (\-?\d+) if acc > (\-?\d+))">(ln); m)
-			v.emplace_back(ADD_GT, i1.to_number<int_t>(), i2.to_number<int_t>());
+			v.emplace_back(ADD_GT, i1.to_number<int64_t>(), i2.to_number<int64_t>());
 		else if(auto[m, i1, i2] = ctre::match<R"(acc = (\-?\d+) - acc if acc > (\-?\d+))">(ln); m)
-			v.emplace_back(SUB_GT, i1.to_number<int_t>(), i2.to_number<int_t>());
+			v.emplace_back(SUB_GT, i1.to_number<int64_t>(), i2.to_number<int64_t>());
 		else if(auto[m, i1, i2] = ctre::match<R"(acc = (\-?\d+) - acc if acc < (\-?\d+))">(ln); m)
-			v.emplace_back(SUB_LT, i1.to_number<int_t>(), i2.to_number<int_t>());
+			v.emplace_back(SUB_LT, i1.to_number<int64_t>(), i2.to_number<int64_t>());
 		else
 			fmt::println("invalid instruction {}", ln);
 	}
@@ -98,7 +96,7 @@ auto get_input()
 auto pt1(auto const& in)
 {
 	timer t("p1");
-	int_t acc = 2026;
+	int64_t acc = 2026;
 	for(auto& i : in)
 		acc = apply(i, acc);
 	return acc;
@@ -106,152 +104,88 @@ auto pt1(auto const& in)
 
 struct interval_t
 {
-	int_t start_;
-	int_t end_;
+	int64_t start_;
+	int64_t end_;
+
+	auto operator<=>(this interval_t const&, interval_t const&) = default;
 };
 
-// the first operand may be unreasonable
-//
-int_t add(int_t a, int_t b)
+auto condense_intervals (std::vector<interval_t>& vi) 
 {
-	int64_t r = static_cast<int64_t>(a) + static_cast<int64_t>(b);
-	if (r > std::numeric_limits<int_t>::max())
-		return std::numeric_limits<int_t>::max();
-	if (r < std::numeric_limits<int_t>::lowest())
-		return std::numeric_limits<int_t>::lowest();
-	return static_cast<int_t>(r);
+    std::vector<interval_t> out;
+    std::ranges::sort(vi);
+
+	auto it = vi.begin();
+	while(it != vi.end())
+	{
+		interval_t i(*it);
+		auto nxt = it + 1;
+		while(nxt != vi.end())
+		{
+			if((*nxt).start_ <= i.end_ + 1)
+			{
+				i.end_ = (*nxt).end_;
+				++nxt;
+			}
+			else
+				break;
+		}
+		it = nxt;
+		out.emplace_back(i);
+	}
+	return out;
 }
 
-// the second operand may be unreasonable
-//
-int_t sub(int64_t a, int64_t b)
+bool is_sub(act_t a)
 {
-	int64_t r = static_cast<int64_t>(a) - static_cast<int64_t>(b);
-	if (r > std::numeric_limits<int_t>::max())
-		return std::numeric_limits<int_t>::max();
-	if (r < std::numeric_limits<int_t>::lowest())
-		return std::numeric_limits<int_t>::lowest();
-	return static_cast<int_t>(r);
+	return a == SUB || a == SUB_LT || a == SUB_GT;
 }
 
 std::vector<interval_t> proc(auto const& acts)
 {
 	std::vector<interval_t> vi;
 	std::vector<interval_t> vitmp;
-	vi.emplace_back(std::numeric_limits<int_t>::lowest(), std::numeric_limits<int_t>::max());
+	vi.emplace_back(2026, 2026);
 
-	for (auto ia = acts.begin(); ia != acts.end(); ++ia)
+	for (auto ia = acts.rbegin(); ia != acts.rend(); ++ia)
 	{
 		auto& in = *ia;
-		switch (in.act_)
+		for(auto& a : vi)
 		{
-		case ADD:
-			for (auto& a : vi)
+			auto nxt_start = a.start_ - in.v1_;
+			auto nxt_end = a.end_ - in.v1_;
+			if(is_sub(in.act_))
 			{
-				a.start_ += in.v1_;
-				a.end_ = add(a.start_, in.v1_);
+				nxt_start = -nxt_start;
+				nxt_end = -nxt_end;
+				std::swap(nxt_start, nxt_end);
 			}
-			break;
-		case SUB:
-			for (auto& a : vi)
+			switch (in.act_)
 			{
-				a.start_ = sub(in.v1_, a.start_);
-				a.end_ = sub(in.v1_, a.end_);
+			case ADD:
+			case SUB:
+				vitmp.emplace_back(nxt_start, nxt_end);
+				break;
+			case ADD_LT:
+			case SUB_LT:
+				if (nxt_start < in.v2_)
+					vitmp.emplace_back(nxt_start, std::min(in.v2_ - 1, nxt_end));
+				if (a.end_ >= in.v2_)
+					vitmp.emplace_back(std::max(a.start_, in.v2_), a.end_);
+				break;
+			case ADD_GT:
+			case SUB_GT:
+				if (nxt_end > in.v2_)
+					vitmp.emplace_back(std::max(in.v2_ + 1, nxt_start), nxt_end);
+				if (a.start_ <= in.v2_)
+					vitmp.emplace_back(a.start_, std::min(in.v2_, a.end_));
+				break;
+			default:
+				break;
 			}
-			break;
-		case ADD_LT:
-			vitmp.clear();
-			for (auto& a : vi)
-			{
-				if (a.start_ < in.v2_)
-				{
-					if (a.end_ > in.v2_)
-					{
-						vitmp.emplace_back(add(a.start_, in.v1_), in.v2_ + in.v1_);
-						vitmp.emplace_back(in.v2_, a.end_);
-					}
-					else
-						vitmp.emplace_back(add(a.start_, in.v1_), add(a.end_, in.v1_));
-				}
-				else
-				{
-					vitmp.emplace_back(a.start_, a.end_);
-				}
-			}
-			vi.swap(vitmp);
-			break;
-		case ADD_GT:
-			vitmp.clear();
-			for (auto& a : vi)
-			{
-				if (a.start_ < in.v2_)
-				{
-					if (a.end_ > in.v2_)
-					{
-						vitmp.emplace_back(a.start_, in.v2_);
-						vitmp.emplace_back(in.v2_ + in.v1_, add(a.end_, in.v1_));
-					}
-					else
-						vitmp.emplace_back(add(a.start_, in.v1_), add(a.end_, in.v1_));
-				}
-				else
-				{
-					vitmp.emplace_back(a.start_, a.end_);
-				}
-			}
-			vi.swap(vitmp);
-			break;
-		case SUB_LT:
-			vitmp.clear();
-			for (auto& a : vi)
-			{
-				if (a.start_ < in.v2_)
-				{
-					if (a.end_ > in.v2_)
-					{
-						vitmp.emplace_back(sub(in.v1_, a.start_), in.v1_ - in.v2_);
-						vitmp.emplace_back(in.v2_, a.end_);
-					}
-					else
-						vitmp.emplace_back(sub(in.v1_, a.start_), sub( in.v1_, a.end_));
-				}
-				else
-				{
-					vitmp.emplace_back(a.start_, a.end_);
-				}
-			}
-			vi.swap(vitmp);
-			break;
-		case SUB_GT:
-			vitmp.clear();
-			for (auto& a : vi)
-			{
-				if (a.start_ < in.v2_)
-				{
-					if (a.end_ > in.v2_)
-					{
-						vitmp.emplace_back(a.start_, in.v2_);
-						vitmp.emplace_back(sub(in.v1_, in.v2_), sub(in.v1_, a.end_));
-					}
-					else
-						vitmp.emplace_back(sub(in.v1_, a.start_), sub(in.v1_, a.end_));
-				}
-				else
-				{
-					vitmp.emplace_back(a.start_, a.end_);
-				}
-			}
-			vi.swap(vitmp);
-			break;
-		default:
-			break;
 		}
-		for (auto& i : vi)
-			if (i.end_ < i.start_)
-				std::swap(i.end_, i.start_);
-		for (auto& interval : vi)
-			fmt::print("{} -> {}, ", interval.start_, interval.end_);
-		fmt::println("");
+		vi = condense_intervals(vitmp);
+		vitmp.clear();
 	}
 	return vi;
 }
@@ -259,14 +193,9 @@ std::vector<interval_t> proc(auto const& acts)
 auto pt2(auto const& in)
 {
 	timer t("p2");
-	int_t r = 0;
+	int64_t r = 0;
 	std::vector<interval_t> vi = proc(in);
-	for (auto& interval : vi)
-	{
-		if(interval.start_ <= 2026 && interval.end_>= 2026)
-			++r;
-	}
-	return r;
+	return std::accumulate(vi.begin(), vi.end(), 0LL, [](auto l, auto& r){ return l + r.end_ - r.start_ + 1;});
 }
 
 int main()
@@ -277,6 +206,3 @@ int main()
 	fmt::println("pt1 = {}", p1);
 	fmt::println("pt2 = {}", p2);
 }
-
-// pt2 2755557626 too low
-//.    9622583923
