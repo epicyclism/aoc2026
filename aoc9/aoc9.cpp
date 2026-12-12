@@ -1,349 +1,286 @@
+// derived from https://github.com/biggysmith/advent_of_code_2026/blob/master/src/day09/day9.cpp
+// sigh.
+//
 #include <iostream>
 #include <string>
-#include <optional>
 #include <vector>
-#include <algorithm>
-#include <numeric>
-#include <ranges>
 
 #include <fmt/format.h>
-#include <fmt/ranges.h>
-
-#include "ctre_inc.h"
 #include "timer.h"
-#include "graph.h"
 
-auto get_input()
+struct grid_t {
+    std::string tiles;
+    int width = 0;
+    int height = 0;
+    char outside = '#';
+    
+    char& operator()(int x, int y){ 
+        if(x >= 0 && x < width && y >= 0 && y < height){
+            return tiles[y*width+x]; 
+        }else{
+            return outside;
+        }
+    }
+};
+
+grid_t get_input()
 {
-	std::vector<char> v;
-	size_t stride = 0;
+	grid_t g;
 	std::string ln;
 	while(std::getline(std::cin, ln))
 	{
-		v.append_range(ln);
-		stride = ln.size();
+		g.width = ln.size();
+		++g.height;
+		g.tiles.append_range(ln);
 	}
-	return std::make_pair(stride, v);
+	return g;
 }
 
-void print (size_t stride, auto const& v)
-{
-	size_t p = 0;
-	while(p < v.size())
-	{
-		std::string_view s(v.data() + p, stride);
-		fmt::println("{}", s);
-		p += stride;
-	}
+struct trace_t {
+    char tile;
+    bool up, down, left, right;
+};
+
+trace_t traces[] = {
+    { '7', 0, 1, 1, 0 },
+    { 'F', 0, 1, 0, 1 },
+    { 'J', 1, 0, 1, 0 },
+    { 'L', 1, 0, 0, 1 },
+    { '|', 1, 1, 0, 0 },
+    { '-', 0, 0, 1, 1 }
+};
+
+bool coonection_allowed(char neighbour, bool expected, bool actual) {
+    if(neighbour == '.'){
+        return true;
+    }
+    return expected == actual;
 }
 
-int64_t tile_to_value(char c)
+std::vector<char> valid_moves(grid_t& grid, int x, int y)
 {
-	switch(c)
-	{
-		case '|': return 2;
-		case '-': return 3;
-		case 'F': return 5; 
-		case '7': return 7;
-		case 'L': return 11;
-		case 'J': return 13;
-		default:
-			break;
-	}
-	return 0;
+    std::vector<char> moves;
+
+    char tile = grid(x, y);
+    if(tile == '.'){
+        char up    = grid(x, y-1);
+        char down  = grid(x, y+1);
+        char left  = grid(x-1, y);
+        char right = grid(x+1, y);
+
+        bool can_move_up    = up    == 'F' || up    == '7' || up    == '|';
+        bool can_move_down  = down  == 'L' || down  == 'J' || down  == '|';
+        bool can_move_left  = left  == 'F' || left  == 'L' || left  == '-';
+        bool can_move_right = right == '7' || right == 'J' || right == '-';
+
+        for(auto& trace : traces)
+        {
+            if(
+                !coonection_allowed(up,    can_move_up,    trace.up)   ||
+                !coonection_allowed(down,  can_move_down,  trace.down) ||
+                !coonection_allowed(left,  can_move_left,  trace.left) ||
+                !coonection_allowed(right, can_move_right, trace.right)
+            ) continue;
+
+            moves.push_back(trace.tile);
+        }
+    }
+
+    return moves;
 }
 
-int64_t rc_to_val(size_t r, size_t c)
-{
-	return 1 + r + c * 1000;
+size_t print_time(grid_t& grid){
+    size_t score = 0;
+    for(int y=0; y<grid.height; ++y) {
+        for(int x=0; x<grid.width; ++x) {
+            char tile = grid(x, y);
+            if(tile != '.'){
+                size_t factor = x *1000 + (y+1);
+                size_t ms = (tile == '|') ? 2 : (tile == '-') ? 3 : (tile == 'F') ? 5 : (tile == '7') ? 7 : (tile == 'L') ? 11 : (tile == 'J') ? 13 : 0;
+                score += ms * factor;
+            }
+        }
+    }
+    return score;
 }
 
-int64_t cost(size_t stride, std::vector<char> const& v)
+bool propagate(grid_t& grid)
 {
-	int64_t val = 0;
-	size_t r = 0;
-	size_t c = 0;
-	size_t p = 0;
-	while(p < v.size())
-	{
-		val += tile_to_value(v[p]) * rc_to_val(r, c);
-		++c;
-		if(c == stride)
-		{
-			++r;
-			c = 0;
-		}
-		++p;
-	}
-	return val;
+    bool changed;
+
+    do {
+        changed = false;
+
+        for(int y=0; y<grid.height; ++y) {
+            for(int x=0; x<grid.width; ++x) {
+
+                if(grid(x, y) == '.')    
+                {
+                    auto moves = valid_moves(grid, x, y);
+
+                    if(moves.empty()){
+                        return false;
+                    }
+
+                    if(moves.size() == 1){
+                        grid(x, y) = moves.front();
+                        changed = true;
+                    }
+                }
+
+            }
+        }
+    } while (changed);
+
+    return true;
 }
 
-#if 0
-. is a damaged trace. A trace clearly was supposed to be here, but you can't tell what shape it needs to be.
-| is a vertical trace. It connects to the tiles above and below it.
-- is a horizontal trace. It connects to its left and right.
-The last four types of tiles are all corner-shaped traces:
-F connects to the tile below it and the tile to the right.
-7 connects to the tile below it and the tile to the left.
-L connects to the tile above it and the tile to the right.
-J
-#endif
+enum dir_t { e_left = 0, e_down, e_right, e_up };
+enum result_t { e_unfinished, e_finished, e_invalid};
 
-bool from_left(char c)
-{
-	return c == '-' || c == 'F' || c == 'L';
+bool is_valid(char c){
+    return c != '#' && c != '.';
 }
 
-bool from_right(char c)
-{
-	return c == '-' || c == '7' || c == 'J';
+bool connects(char c, dir_t dir) {
+    switch (c) {
+        case '-': return dir == e_left  || dir == e_right;
+        case '|': return dir == e_up    || dir == e_down;
+        case 'F': return dir == e_down  || dir == e_right;
+        case '7': return dir == e_down  || dir == e_left;
+        case 'L': return dir == e_up    || dir == e_right;
+        case 'J': return dir == e_up    || dir == e_left;
+        default:  return false;
+    }
 }
 
-bool from_above(char c)
+result_t is_complete_circuit(grid_t& grid, size_t target_len)
 {
-	return c == '|' || c == 'F' || c == '7';
+    const int dx[] = { -1, 0, 1, 0 };
+    const int dy[] = { 0, 1, 0, -1 };
+    const dir_t opposite[] = { e_right, e_up, e_left, e_down };
+
+    std::vector<char> visited(grid.tiles.size(), 0);
+    std::vector<int> pending;
+
+    for(int y=0; y<grid.height; ++y) {
+        for(int x=0; x<grid.width; ++x) {
+
+            int start = y * grid.width + x;
+            if(visited[start] || !is_valid(grid(x, y))){
+                continue;
+            }
+
+            pending.push_back(start);
+            visited[start] = 1;
+
+            size_t count = 0;
+            bool closed = true;
+
+            while(!pending.empty()) {
+                int pos = pending.back();
+                pending.pop_back();
+
+                int cx = pos % grid.width;
+                int cy = pos / grid.width;
+                char tile = grid(cx, cy);
+                count++;
+
+                for(int d=0; d<4; ++d) {
+                    int nx = cx + dx[d];
+                    int ny = cy + dy[d];
+
+                    char next = grid(nx, ny);
+                    bool out = connects(tile, dir_t(d));
+
+                    if(next == '.') {
+                        if(out){
+                            closed = false;
+                        }
+                        continue;
+                    }
+
+                    if(out != connects(next, opposite[d])){
+                        return e_invalid;
+                    }
+
+                    if(!out){
+                        continue;
+                    }
+
+                    int i = ny * grid.width + nx;
+                    if(!visited[i]) {
+                        visited[i] = 1;
+                        pending.push_back(i);
+                    }
+                }
+            }
+
+            if(closed){
+                return count == target_len ? e_finished : e_invalid;
+            }
+        }
+    }
+
+    return e_unfinished;
 }
 
-bool from_below(char c)
+bool solve(grid_t& grid, size_t target_len)
 {
-	return c == '|' || c == 'L' || c == 'J';
+    if(!propagate(grid)){
+        return false;
+    }
+
+    switch(is_complete_circuit(grid, target_len)) {
+        case e_finished:    return true;
+        case e_invalid:     return false;
+    }
+
+    for(int y=0; y<grid.height; ++y) {
+        for(int x=0; x<grid.width; ++x) {
+
+            if(grid(x, y) == '.')
+            {
+                for(auto move : valid_moves(grid, x, y)) {
+                    grid_t next = grid;
+
+                    next(x, y) = move;
+
+                    if(solve(next, target_len)) {
+                        grid = std::move(next);
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+        }
+    }
+
+    return false;
 }
 
-// can assume we're unknown
-// 				
-// left, up, right, down
-char find_fit(std::array<char, 4> const& ns)
+size_t part1(grid_t grid) 
 {
-	bool fl = from_left(ns[0]);
-	bool fa = from_above(ns[1]);
-	bool fr = from_right(ns[2]);
-	bool fb = from_below(ns[3]);
-//	fmt::print(" ({} {} {} {}) ", fl, fa, fr, fb);
-	if(fl)
-	{
-		if(fa)
-			return 'J';
-		if(fr)
-			return '-';
-		if(fb)
-			return '7';
-	}
-	if(fa)
-	{
-		if(fr)
-			return 'L';
-		if(fb)
-			return '|';
-	}
-	if(fr)
-	{
-		if(fb)
-			return 'F';
-	}
-	int dots = std::ranges::count(ns, '.');
-	if(dots == 1)
-	{
-		if(ns[0] == '.')
-		{
-		if(fa)
-			return 'J';
-		if(fr)
-			return '-';
-		if(fb)
-			return '7';			
-		}
-		if(ns[1] == '.')
-		{
-			if(fl)
-				return 'J';
-			if(fr)
-				return 'L';
-			if(fb)
-				return '|';
-		}
-		if(ns[2] == '.')
-		{
-			if(fl)
-				return '-';
-			if(fa)
-				return 'L';
-			if(fb)
-				return 'F';
-		}
-		if(ns[3] == '.')
-		{
-			if(fl)
-				return '7';
-			if(fa)
-				return '|';
-			if(fr)
-				return 'F';
-		}
-	}
-	if(dots == 2 && !(fl || fa || fr || fb))
-	{
-		if(ns[0] == '.')
-		{
-			if(ns[1] == '.')
-				return 'J';
-			if(ns[2] == '.')
-				return '-';
-			if(ns[3] == '.')
-				return '7';
-		}
-		if(ns[1] == '.')
-		{
-			if(ns[2] == '.')
-				return 'L';
-			if(ns[3] == '.')
-				return '|';
-		}
-		if(ns[2] == '.')
-		{
-			if(ns[3] == '.')
-				return 'F';
-		}
-	}
-
-	return '.';
+	timer t("pt1");
+    propagate(grid);
+    return print_time(grid);
 }
 
-constexpr std::array vals { '-', '|', 'F', 'J', 'L', '7'};
-
-bool is_connected( size_t stride, auto const& v)
+size_t part2(grid_t grid) 
 {
-	std::vector<bool> vb(v.size());
-	grid_4_direct g(v, stride);
-	int vtx = 0;
-	while(v[vtx] == '#')
-		++vtx;
-	while(1)
-	{
-		vb[vtx] = true;
-		auto vs = g[vtx];
-		// if all visited, return vtx == 0
-		int cnt = 0;
-		for(auto vv : vs)
-			if(vv != -1 || vb[vv])
-				++cnt;
-		if(cnt == 4)
-			return vtx == 0;
-		int vnxt = vtx;
-		char l = v[vs[0]];
-		char a = v[vs[1]];
-		char r = v[vs[2]];
-		char b = v[vs[3]];
-		switch(v[vtx])
-		{
-			case '-':
-				if( !vb[vs[0]] && (l == '-' || l == 'F' || l == 'L'))
-					vnxt = vs[0];
-				else
-				if(!vb[vs[2]] && (r == '-' || r == 'J' || r == '7'))
-					vnxt = vs[2];
-				break;
-			case '|':
-				if( !vb[vs[1]] && (a == '|' || a == 'F' || a == '7'))
-					vnxt = vs[1];
-				else
-				if(!vb[vs[3]] && (b == '|' || b == 'L' || b == 'J'))
-					vnxt = vs[3];
-				break;
-			case 'F':
-				if( !vb[vs[2]] && (r == '-' || r == 'J' || r == '7'))
-					vnxt = vs[2];
-				else
-				if(!vb[vs[3]] && (b == '|' || b == 'L' || b == 'J'))
-					vnxt = vs[3];
-				break;
-			case 'J':
-				if( !vb[vs[0]] && (l == '-' || l == 'L' || l == 'F'))
-					vnxt = vs[2];
-				else
-				if(!vb[vs[1]] && (a == '|' || a == '7' || a == 'F'))
-					vnxt = vs[1];
-				break;
-			case 'L':
-				if( !vb[vs[1]] && (a == '|' || a == '7' || l == 'F'))
-					vnxt = vs[1];
-				else
-				if(!vb[vs[2]] && (r == '-' || r == '7' || r == 'J'))
-					vnxt = vs[2];
-				break;
-			case '7':
-				if( !vb[vs[0]] && (l == '-' || l == 'L' || l == 'F'))
-					vnxt = vs[0];
-				else
-				if(!vb[vs[3]] && (b == '|' || b == 'J' || b == 'L'))
-					vnxt = vs[3];
-				break;
-		}
-		if(vnxt == vtx)
-			break;
-	}
-	return false;
-}
-
-bool connect_all(size_t start, size_t stride, auto& v)
-{
-	if(is_connected(stride, v))
-		return true;
-	grid_4_contents g(v, stride);
-	for(auto vtx = start; vtx < v.size(); ++vtx)
-	{
-		if(v[vtx] == '.')
-		{
-			for(auto ic : vals)
-			{
-				v[vtx] = ic;
-				if(connect_all(vtx + 1, stride, v))
-					return true;
-			}
-		}
-	}
-	return false;
-}
-
-auto pt12(auto const& in)
-{
-	timer t("p12");
-	auto[stride, v] = in;
-	grid_4_contents g(v, stride);
-	bool mod = true;
-	while(mod)
-	{
-		mod = false;
-		for(auto vt = 0; vt < v.size(); ++vt)
-		{
-			if(v[vt] == '.')
-			{
-				auto vn = g[vt];
-				// left, up, right, down
-				auto o = find_fit(vn);
-				if(o != '.')
-				{
-					v[vt] = o;
-					mod = true;
-				}
-			}
-		}
-	}
-	auto p1 = cost(stride, v);
-	connect_all(0, stride, v);
-	auto p2 = cost(stride, v);
-	return std::make_pair(p1, p2);
-}
-
-int64_t pt2(auto const& in)
-{
-	timer t("p2");
-	return 0;
+	timer t("pt2");
+    size_t target_len = grid.tiles.size() - std::count(grid.tiles.begin(), grid.tiles.end(), '#');
+    solve(grid, target_len);
+    return print_time(grid);
 }
 
 int main()
 {
 	auto in = get_input();
-	auto [p1, p2] = pt12(in);
+	auto p1 = part1(in);
+	auto p2 = part2(in);
 	fmt::println("pt1 = {}", p1);
 	fmt::println("pt2 = {}", p2);
 }
